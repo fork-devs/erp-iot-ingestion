@@ -87,7 +87,7 @@ func NewKafkaEventPublisher(cfg *config.Config) *KafkaEventPublisher {
 		BatchTimeout: cfg.KafkaBatchTimeout,
 		Async:        cfg.KafkaAsync,
 		RequiredAcks: kafka.RequireOne,
-		Compression:  kafka.Snappy,
+		Compression:  kafka.Gzip,
 		Transport:    transport,
 	}
 
