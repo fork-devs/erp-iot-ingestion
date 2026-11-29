@@ -2,10 +2,13 @@ package kafka
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/fork-devs/erp-iot-ingestion/internal/domain"
@@ -15,6 +18,9 @@ import (
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/http/middleware"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/telemetry"
 	"github.com/segmentio/kafka-go"
+	"github.com/segmentio/kafka-go/sasl"
+	"github.com/segmentio/kafka-go/sasl/plain"
+	"github.com/segmentio/kafka-go/sasl/scram"
 )
 
 // Writer defines the minimal subset of kafka.Writer methods for testability.
@@ -33,8 +39,46 @@ type KafkaEventPublisher struct {
 // Ensure interface compliance at compile time.
 var _ port.EventPublisherPort = (*KafkaEventPublisher)(nil)
 
+func buildKafkaTransport(cfg *config.Config) kafka.RoundTripper {
+	proto := strings.ToUpper(strings.TrimSpace(cfg.KafkaSecurityProtocol))
+	if proto != "SSL" && proto != "SASL_SSL" {
+		return nil
+	}
+
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if caPem := strings.ReplaceAll(strings.TrimSpace(cfg.KafkaCaCertPem), "\\n", "\n"); caPem != "" {
+		pool := x509.NewCertPool()
+		if pool.AppendCertsFromPEM([]byte(caPem)) {
+			tlsCfg.RootCAs = pool
+		}
+	}
+
+	var mech sasl.Mechanism
+	if proto == "SASL_SSL" && cfg.KafkaSaslUsername != "" {
+		switch strings.ToUpper(strings.TrimSpace(cfg.KafkaSaslMechanism)) {
+		case "PLAIN":
+			mech = plain.Mechanism{Username: cfg.KafkaSaslUsername, Password: cfg.KafkaSaslPassword}
+		case "SCRAM-SHA-512":
+			if m, err := scram.Mechanism(scram.SHA512, cfg.KafkaSaslUsername, cfg.KafkaSaslPassword); err == nil {
+				mech = m
+			}
+		default:
+			if m, err := scram.Mechanism(scram.SHA256, cfg.KafkaSaslUsername, cfg.KafkaSaslPassword); err == nil {
+				mech = m
+			}
+		}
+	}
+
+	return &kafka.Transport{
+		TLS:  tlsCfg,
+		SASL: mech,
+	}
+}
+
 // NewKafkaEventPublisher instantiates optimized producers for raw telemetry and DLQ topics.
 func NewKafkaEventPublisher(cfg *config.Config) *KafkaEventPublisher {
+	transport := buildKafkaTransport(cfg)
+
 	telemetryWriter := &kafka.Writer{
 		Addr:         kafka.TCP(cfg.KafkaBrokers...),
 		Topic:        cfg.KafkaTelemetryTopic,
@@ -44,6 +88,7 @@ func NewKafkaEventPublisher(cfg *config.Config) *KafkaEventPublisher {
 		Async:        cfg.KafkaAsync,
 		RequiredAcks: kafka.RequireOne,
 		Compression:  kafka.Snappy,
+		Transport:    transport,
 	}
 
 	dlqWriter := &kafka.Writer{
@@ -54,6 +99,7 @@ func NewKafkaEventPublisher(cfg *config.Config) *KafkaEventPublisher {
 		BatchTimeout: 10 * time.Millisecond,
 		Async:        false, // DLQ writes should be synchronous for forensic durability
 		RequiredAcks: kafka.RequireAll,
+		Transport:    transport,
 	}
 
 	return &KafkaEventPublisher{

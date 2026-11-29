@@ -13,8 +13,13 @@ type Config struct {
 	ServerPort          int
 	Environment         string
 	LogLevel            string
-	KafkaBrokers        []string
-	KafkaTelemetryTopic string
+	KafkaBrokers          []string
+	KafkaSecurityProtocol string
+	KafkaSaslMechanism    string
+	KafkaSaslUsername     string
+	KafkaSaslPassword     string
+	KafkaCaCertPem        string
+	KafkaTelemetryTopic   string
 	KafkaDLQTopic       string
 	KafkaBatchSize      int
 	KafkaBatchTimeout   time.Duration
@@ -73,8 +78,13 @@ func Load() (*Config, error) {
 		ServerPort:          port,
 		Environment:         getEnv("ENVIRONMENT", "dev"),
 		LogLevel:            getEnv("LOG_LEVEL", "INFO"),
-		KafkaBrokers:        brokers,
-		KafkaTelemetryTopic: getEnv("KAFKA_TELEMETRY_TOPIC", "telemetry.raw"),
+		KafkaBrokers:          brokers,
+		KafkaSecurityProtocol: getEnv("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT"),
+		KafkaSaslMechanism:    getEnv("KAFKA_SASL_MECHANISM", "SCRAM-SHA-256"),
+		KafkaSaslUsername:     getEnv("KAFKA_SASL_USERNAME", ""),
+		KafkaSaslPassword:     getEnv("KAFKA_SASL_PASSWORD", ""),
+		KafkaCaCertPem:        getEnv("KAFKA_CA_CERT_PEM", ""),
+		KafkaTelemetryTopic:   getEnv("KAFKA_TELEMETRY_TOPIC", "telemetry.raw"),
 		KafkaDLQTopic:       getEnv("KAFKA_DLQ_TOPIC", "telemetry.dlq"),
 		KafkaBatchSize:      batchSize,
 		KafkaBatchTimeout:   time.Duration(batchTimeoutMs) * time.Millisecond,
