@@ -16,16 +16,23 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func withTenant(ctx context.Context, tenantID string) context.Context {
+const testTenantID = "11111111-1111-4111-8111-111111111111"
+
+func withTenant(t *testing.T, ctx context.Context, tenantID string) context.Context {
+	t.Helper()
 	authenticator := middleware.NewDeviceAuthenticator(map[string]string{
 		"test-key": tenantID,
 	})
-	req := httptest.NewRequest("GET", "/", nil)
+	req := httptest.NewRequest("GET", "/", nil).WithContext(ctx)
 	req.Header.Set("X-Device-Key", "test-key")
+	recorder := httptest.NewRecorder()
 	var capturedCtx context.Context
 	authenticator.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		capturedCtx = r.Context()
-	})).ServeHTTP(httptest.NewRecorder(), req)
+	})).ServeHTTP(recorder, req)
+	if capturedCtx == nil {
+		t.Fatalf("device-auth fixture did not establish a tenant context (HTTP %d)", recorder.Code)
+	}
 	return capturedCtx
 }
 
@@ -48,7 +55,7 @@ func TestDeviceHandler_RegisterDevice(t *testing.T) {
 	t.Run("valid registration returns 201 Created", func(t *testing.T) {
 		body := bytes.NewBufferString(`{"branchId":"b1","macAddress":"00:1B:44:11:3A:B7"}`)
 		req := httptest.NewRequest("POST", "/api/v1/obd2-devices", body)
-		req = req.WithContext(withTenant(req.Context(), "tenant-1"))
+		req = req.WithContext(withTenant(t, req.Context(), testTenantID))
 		rr := httptest.NewRecorder()
 
 		h.RegisterDevice(rr, req)
@@ -69,7 +76,7 @@ func TestDeviceHandler_RegisterDevice(t *testing.T) {
 	t.Run("invalid MAC returns 400 Bad Request", func(t *testing.T) {
 		body := bytes.NewBufferString(`{"branchId":"b1","macAddress":"invalid-mac"}`)
 		req := httptest.NewRequest("POST", "/api/v1/obd2-devices", body)
-		req = req.WithContext(withTenant(req.Context(), "tenant-1"))
+		req = req.WithContext(withTenant(t, req.Context(), testTenantID))
 		rr := httptest.NewRecorder()
 
 		h.RegisterDevice(rr, req)
@@ -81,7 +88,7 @@ func TestDeviceHandler_RegisterDevice(t *testing.T) {
 	t.Run("duplicate MAC returns 409 Conflict", func(t *testing.T) {
 		body := bytes.NewBufferString(`{"branchId":"b1","macAddress":"00:1B:44:11:3A:B7"}`)
 		req := httptest.NewRequest("POST", "/api/v1/obd2-devices", body)
-		req = req.WithContext(withTenant(req.Context(), "tenant-1"))
+		req = req.WithContext(withTenant(t, req.Context(), testTenantID))
 		rr := httptest.NewRecorder()
 
 		h.RegisterDevice(rr, req)
@@ -96,8 +103,8 @@ func TestDeviceHandler_ListAndGet(t *testing.T) {
 	svc := service.NewDeviceApplicationService(repo)
 	h := handler.NewDeviceHandler(svc)
 
-	ctx := withTenant(context.Background(), "tenant-1")
-	dev, _ := model.NewOBDDevice("dev-1", "tenant-1", "b1", "00:1B:44:11:3A:01")
+	ctx := withTenant(t, context.Background(), testTenantID)
+	dev, _ := model.NewOBDDevice("dev-1", testTenantID, "b1", "00:1B:44:11:3A:01")
 	_ = repo.SaveDevice(ctx, dev)
 
 	r := chi.NewRouter()

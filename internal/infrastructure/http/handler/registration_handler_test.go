@@ -20,9 +20,9 @@ func TestRegistrationHandler_LinkAndUnlink(t *testing.T) {
 	svc := service.NewDeviceApplicationService(repo)
 	h := handler.NewRegistrationHandler(svc)
 
-	ctx := withTenant(context.Background(), "tenant-1")
+	ctx := withTenant(t, context.Background(), testTenantID)
 
-	dev1, _ := model.NewOBDDevice("dev-1", "tenant-1", "branch-1", "00:1B:44:11:3A:01")
+	dev1, _ := model.NewOBDDevice("dev-1", testTenantID, "branch-1", "00:1B:44:11:3A:01")
 	_ = repo.SaveDevice(ctx, dev1)
 
 	r := chi.NewRouter()
