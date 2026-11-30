@@ -12,10 +12,12 @@ import (
 
 // MemoryDeviceRepository implements port.DeviceRepositoryPort with thread-safe in-memory maps.
 type MemoryDeviceRepository struct {
-	mu            sync.RWMutex
-	devices       map[string]*model.OBDDevice        // key: tenantID:deviceID
-	devicesByMAC  map[string]*model.OBDDevice        // key: tenantID:MAC
-	registrations map[string]*model.DeviceRegistration // key: tenantID:regID
+	mu              sync.RWMutex
+	devices         map[string]*model.OBDDevice        // key: tenantID:deviceID
+	devicesByMAC    map[string]*model.OBDDevice        // key: tenantID:MAC
+	devicesBySerial map[string]*model.OBDDevice        // key: tenantID:serialNumber
+	devicesByIMEI   map[string]*model.OBDDevice        // key: tenantID:IMEI
+	registrations   map[string]*model.DeviceRegistration // key: tenantID:regID
 }
 
 // Compile-time check for interface compliance.
@@ -24,9 +26,11 @@ var _ port.DeviceRepositoryPort = (*MemoryDeviceRepository)(nil)
 // NewMemoryDeviceRepository creates an initialized in-memory device repository.
 func NewMemoryDeviceRepository() *MemoryDeviceRepository {
 	return &MemoryDeviceRepository{
-		devices:       make(map[string]*model.OBDDevice),
-		devicesByMAC:  make(map[string]*model.OBDDevice),
-		registrations: make(map[string]*model.DeviceRegistration),
+		devices:         make(map[string]*model.OBDDevice),
+		devicesByMAC:    make(map[string]*model.OBDDevice),
+		devicesBySerial: make(map[string]*model.OBDDevice),
+		devicesByIMEI:   make(map[string]*model.OBDDevice),
+		registrations:   make(map[string]*model.DeviceRegistration),
 	}
 }
 
@@ -34,15 +38,49 @@ func (r *MemoryDeviceRepository) SaveDevice(ctx context.Context, device *model.O
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	macKey := device.TenantID + ":" + strings.ToUpper(device.MACAddress)
-	if existing, ok := r.devicesByMAC[macKey]; ok && existing.ID != device.ID {
-		return domain.ErrDeviceConflict
+	if device.MACAddress != "" {
+		macKey := device.TenantID + ":" + strings.ToUpper(device.MACAddress)
+		if existing, ok := r.devicesByMAC[macKey]; ok && existing.ID != device.ID {
+			return domain.ErrDeviceConflict
+		}
+	}
+	if device.SerialNumber != "" {
+		serialKey := device.TenantID + ":" + strings.ToUpper(device.SerialNumber)
+		if existing, ok := r.devicesBySerial[serialKey]; ok && existing.ID != device.ID {
+			return domain.ErrDeviceConflict
+		}
+	}
+	if device.IMEI != "" {
+		imeiKey := device.TenantID + ":" + device.IMEI
+		if existing, ok := r.devicesByIMEI[imeiKey]; ok && existing.ID != device.ID {
+			return domain.ErrDeviceConflict
+		}
+	}
+
+	idKey := device.TenantID + ":" + device.ID
+	if prev, ok := r.devices[idKey]; ok {
+		if prev.MACAddress != "" && !strings.EqualFold(prev.MACAddress, device.MACAddress) {
+			delete(r.devicesByMAC, device.TenantID+":"+strings.ToUpper(prev.MACAddress))
+		}
+		if prev.SerialNumber != "" && !strings.EqualFold(prev.SerialNumber, device.SerialNumber) {
+			delete(r.devicesBySerial, device.TenantID+":"+strings.ToUpper(prev.SerialNumber))
+		}
+		if prev.IMEI != "" && prev.IMEI != device.IMEI {
+			delete(r.devicesByIMEI, device.TenantID+":"+prev.IMEI)
+		}
 	}
 
 	devCopy := *device
-	idKey := device.TenantID + ":" + device.ID
 	r.devices[idKey] = &devCopy
-	r.devicesByMAC[macKey] = &devCopy
+	if device.MACAddress != "" {
+		r.devicesByMAC[device.TenantID+":"+strings.ToUpper(device.MACAddress)] = &devCopy
+	}
+	if device.SerialNumber != "" {
+		r.devicesBySerial[device.TenantID+":"+strings.ToUpper(device.SerialNumber)] = &devCopy
+	}
+	if device.IMEI != "" {
+		r.devicesByIMEI[device.TenantID+":"+device.IMEI] = &devCopy
+	}
 	return nil
 }
 

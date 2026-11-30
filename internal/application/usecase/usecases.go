@@ -35,16 +35,20 @@ type IngestBatchCommand struct {
 
 // RegisterDeviceCommand carries input data for registering a new physical OBD2 dongle.
 type RegisterDeviceCommand struct {
-	TenantID   string
-	BranchID   string
-	MACAddress string
+	TenantID     string
+	BranchID     string
+	SerialNumber string
+	MACAddress   string
+	IMEI         string
 }
 
 // UpdateDeviceCommand carries input data for updating an existing physical OBD2 dongle.
 type UpdateDeviceCommand struct {
-	TenantID   string
-	DeviceID   string
-	MACAddress string
+	TenantID     string
+	DeviceID     string
+	SerialNumber string
+	MACAddress   string
+	IMEI         string
 }
 
 // DeviceUseCase specifies operations for physical OBD2 hardware devices.
