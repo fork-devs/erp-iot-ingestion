@@ -29,7 +29,7 @@ func NewDeviceApplicationService(repo port.DeviceRepositoryPort) *DeviceApplicat
 
 // RegisterDevice registers a new physical OBD2 device with initial AVAILABLE status.
 func (s *DeviceApplicationService) RegisterDevice(ctx context.Context, cmd usecase.RegisterDeviceCommand) (*model.OBDDevice, error) {
-	device, err := model.NewOBDDevice("", cmd.TenantID, cmd.BranchID, cmd.MACAddress)
+	device, err := model.NewOBDDeviceWithIdentifiers("", cmd.TenantID, cmd.BranchID, cmd.SerialNumber, cmd.MACAddress, cmd.IMEI)
 	if err != nil {
 		return nil, err
 	}
@@ -46,18 +46,36 @@ func (s *DeviceApplicationService) GetDevice(ctx context.Context, tenantID, devi
 	return s.repo.FindDeviceByID(ctx, tenantID, deviceID)
 }
 
-// UpdateDevice updates hardware metadata such as the MAC address of an OBD2 device.
+// UpdateDevice updates hardware identifiers such as serialNumber, MAC address, or IMEI of an OBD2 device.
 func (s *DeviceApplicationService) UpdateDevice(ctx context.Context, cmd usecase.UpdateDeviceCommand) (*model.OBDDevice, error) {
 	device, err := s.repo.FindDeviceByID(ctx, cmd.TenantID, cmd.DeviceID)
 	if err != nil {
 		return nil, domain.ErrDeviceNotFound
 	}
 
-	if err := model.ValidateMAC(cmd.MACAddress); err != nil {
-		return nil, domain.ErrInvalidMACAddress
+	if strings.TrimSpace(cmd.SerialNumber) != "" {
+		if err := model.ValidateSerialNumber(cmd.SerialNumber); err != nil {
+			return nil, err
+		}
+		device.SerialNumber = strings.ToUpper(strings.TrimSpace(cmd.SerialNumber))
+	}
+	if strings.TrimSpace(cmd.MACAddress) != "" {
+		if err := model.ValidateMAC(cmd.MACAddress); err != nil {
+			return nil, domain.ErrInvalidMACAddress
+		}
+		device.MACAddress = strings.ToUpper(strings.TrimSpace(cmd.MACAddress))
+	}
+	if strings.TrimSpace(cmd.IMEI) != "" {
+		if err := model.ValidateIMEI(cmd.IMEI); err != nil {
+			return nil, err
+		}
+		device.IMEI = strings.TrimSpace(cmd.IMEI)
 	}
 
-	device.MACAddress = strings.ToUpper(strings.TrimSpace(cmd.MACAddress))
+	if device.SerialNumber == "" && device.MACAddress == "" && device.IMEI == "" {
+		return nil, domain.ErrInvalidDeviceIdentifier
+	}
+
 	if err := s.repo.SaveDevice(ctx, device); err != nil {
 		return nil, err
 	}

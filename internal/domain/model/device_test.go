@@ -158,3 +158,43 @@ func TestNewDeviceRegistration_Validation(t *testing.T) {
 		}
 	})
 }
+
+
+func TestNewOBDDeviceWithIdentifiers(t *testing.T) {
+	t.Run("creates device with serialNumber only (iOS compatible)", func(t *testing.T) {
+		dev, err := NewOBDDeviceWithIdentifiers("", "tenant-1", "branch-1", "sn-obd-2026-001", "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if dev.SerialNumber != "SN-OBD-2026-001" {
+			t.Errorf("expected uppercase serialNumber, got %s", dev.SerialNumber)
+		}
+		if dev.MACAddress != "" || dev.IMEI != "" {
+			t.Errorf("expected empty MAC and IMEI, got mac=%q imei=%q", dev.MACAddress, dev.IMEI)
+		}
+	})
+
+	t.Run("creates device with IMEI only (cellular OBD2)", func(t *testing.T) {
+		dev, err := NewOBDDeviceWithIdentifiers("", "tenant-1", "branch-1", "", "", "352094081234567")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if dev.IMEI != "352094081234567" {
+			t.Errorf("expected IMEI, got %s", dev.IMEI)
+		}
+	})
+
+	t.Run("fails when all identifiers are empty", func(t *testing.T) {
+		_, err := NewOBDDeviceWithIdentifiers("", "tenant-1", "branch-1", "", "", "")
+		if !errors.Is(err, domain.ErrInvalidDeviceIdentifier) {
+			t.Errorf("expected ErrInvalidDeviceIdentifier, got %v", err)
+		}
+	})
+
+	t.Run("fails on invalid IMEI", func(t *testing.T) {
+		_, err := NewOBDDeviceWithIdentifiers("", "tenant-1", "branch-1", "", "", "12345")
+		if !errors.Is(err, domain.ErrInvalidDeviceIdentifier) {
+			t.Errorf("expected ErrInvalidDeviceIdentifier, got %v", err)
+		}
+	})
+}
