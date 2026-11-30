@@ -30,6 +30,9 @@ var (
 	// ErrInvalidMACAddress indicates MAC address format is invalid.
 	ErrInvalidMACAddress = errors.New("invalid MAC address format")
 
+	// ErrInvalidDeviceIdentifier indicates serialNumber, IMEI, or missing device identifier is invalid.
+	ErrInvalidDeviceIdentifier = errors.New("invalid device identifier")
+
 	// ErrInvalidOdometer indicates odometer value decreased compared to previous reading.
 	ErrInvalidOdometer = errors.New("odometer cannot decrease")
 

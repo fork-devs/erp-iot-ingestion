@@ -15,21 +15,38 @@ import (
 
 // CreateDeviceRequest represents payload to register an OBD2 physical scanner.
 type CreateDeviceRequest struct {
-	BranchID   string `json:"branchId"`
-	MACAddress string `json:"macAddress"`
+	BranchID     string `json:"branchId"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	MACAddress   string `json:"macAddress,omitempty"`
+	IMEI         string `json:"imei,omitempty"`
 }
 
 // UpdateDeviceRequest represents payload to update an OBD2 device.
 type UpdateDeviceRequest struct {
-	MACAddress string `json:"macAddress"`
+	SerialNumber string `json:"serialNumber,omitempty"`
+	MACAddress   string `json:"macAddress,omitempty"`
+	IMEI         string `json:"imei,omitempty"`
 }
 
 // DeviceResponse represents the public JSON representation of an OBD2 device.
 type DeviceResponse struct {
-	ID         string             `json:"id"`
-	BranchID   string             `json:"branchId"`
-	MACAddress string             `json:"macAddress"`
-	Status     model.DeviceStatus `json:"status"`
+	ID           string             `json:"id"`
+	BranchID     string             `json:"branchId"`
+	SerialNumber string             `json:"serialNumber,omitempty"`
+	MACAddress   string             `json:"macAddress,omitempty"`
+	IMEI         string             `json:"imei,omitempty"`
+	Status       model.DeviceStatus `json:"status"`
+}
+
+func toDeviceResponse(dev *model.OBDDevice) DeviceResponse {
+	return DeviceResponse{
+		ID:           dev.ID,
+		BranchID:     dev.BranchID,
+		SerialNumber: dev.SerialNumber,
+		MACAddress:   dev.MACAddress,
+		IMEI:         dev.IMEI,
+		Status:       dev.Status,
+	}
 }
 
 // DeviceHandler handles HTTP requests for OBD2 physical devices.
@@ -62,18 +79,20 @@ func (h *DeviceHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, http.StatusBadRequest, "VALIDATION_ERROR", "branchId is required", r.URL.Path)
 		return
 	}
-	if strings.TrimSpace(req.MACAddress) == "" {
-		WriteProblem(w, http.StatusBadRequest, "VALIDATION_ERROR", "macAddress is required", r.URL.Path)
+	if strings.TrimSpace(req.SerialNumber) == "" && strings.TrimSpace(req.MACAddress) == "" && strings.TrimSpace(req.IMEI) == "" {
+		WriteProblem(w, http.StatusBadRequest, "VALIDATION_ERROR", "at least one of serialNumber, macAddress, or imei is required", r.URL.Path)
 		return
 	}
 
 	dev, err := h.useCase.RegisterDevice(r.Context(), usecase.RegisterDeviceCommand{
-		TenantID:   tenantID,
-		BranchID:   req.BranchID,
-		MACAddress: req.MACAddress,
+		TenantID:     tenantID,
+		BranchID:     req.BranchID,
+		SerialNumber: req.SerialNumber,
+		MACAddress:   req.MACAddress,
+		IMEI:         req.IMEI,
 	})
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidMACAddress) {
+		if errors.Is(err, domain.ErrInvalidMACAddress) || errors.Is(err, domain.ErrInvalidDeviceIdentifier) {
 			WriteProblem(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), r.URL.Path)
 			return
 		}
@@ -85,12 +104,7 @@ func (h *DeviceHandler) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteJSON(w, http.StatusCreated, DeviceResponse{
-		ID:         dev.ID,
-		BranchID:   dev.BranchID,
-		MACAddress: dev.MACAddress,
-		Status:     dev.Status,
-	})
+	WriteJSON(w, http.StatusCreated, toDeviceResponse(dev))
 }
 
 // ListDevices handles GET /api/v1/obd2-devices?branchId={branchId}&status={status}.
@@ -119,12 +133,7 @@ func (h *DeviceHandler) ListDevices(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]DeviceResponse, 0, len(devices))
 	for _, dev := range devices {
-		resp = append(resp, DeviceResponse{
-			ID:         dev.ID,
-			BranchID:   dev.BranchID,
-			MACAddress: dev.MACAddress,
-			Status:     dev.Status,
-		})
+		resp = append(resp, toDeviceResponse(dev))
 	}
 
 	WriteJSON(w, http.StatusOK, resp)
@@ -154,12 +163,7 @@ func (h *DeviceHandler) GetDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, DeviceResponse{
-		ID:         dev.ID,
-		BranchID:   dev.BranchID,
-		MACAddress: dev.MACAddress,
-		Status:     dev.Status,
-	})
+	WriteJSON(w, http.StatusOK, toDeviceResponse(dev))
 }
 
 // UpdateDevice handles PUT /api/v1/obd2-devices/{id}.
@@ -183,29 +187,30 @@ func (h *DeviceHandler) UpdateDevice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dev, err := h.useCase.UpdateDevice(r.Context(), usecase.UpdateDeviceCommand{
-		TenantID:   tenantID,
-		DeviceID:   deviceID,
-		MACAddress: req.MACAddress,
+		TenantID:     tenantID,
+		DeviceID:     deviceID,
+		SerialNumber: req.SerialNumber,
+		MACAddress:   req.MACAddress,
+		IMEI:         req.IMEI,
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrDeviceNotFound) {
 			WriteProblem(w, http.StatusNotFound, "NOT_FOUND", "Device not found", r.URL.Path)
 			return
 		}
-		if errors.Is(err, domain.ErrInvalidMACAddress) {
+		if errors.Is(err, domain.ErrInvalidMACAddress) || errors.Is(err, domain.ErrInvalidDeviceIdentifier) {
 			WriteProblem(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), r.URL.Path)
+			return
+		}
+		if errors.Is(err, domain.ErrDeviceConflict) {
+			WriteProblem(w, http.StatusConflict, "CONFLICT", err.Error(), r.URL.Path)
 			return
 		}
 		WriteProblem(w, http.StatusInternalServerError, "InternalError", err.Error(), r.URL.Path)
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, DeviceResponse{
-		ID:         dev.ID,
-		BranchID:   dev.BranchID,
-		MACAddress: dev.MACAddress,
-		Status:     dev.Status,
-	})
+	WriteJSON(w, http.StatusOK, toDeviceResponse(dev))
 }
 
 // DeleteDevice handles DELETE /api/v1/obd2-devices/{id}.

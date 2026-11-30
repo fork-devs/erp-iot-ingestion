@@ -10,7 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
-var macRegex = regexp.MustCompile(`^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$`)
+var (
+	macRegex    = regexp.MustCompile(`^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$`)
+	imeiRegex   = regexp.MustCompile(`^[0-9]{15}$`)
+	serialRegex = regexp.MustCompile(`^[A-Za-z0-9._-]{4,64}$`)
+)
 
 // DeviceStatus represents the operational status of an OBD2 dongle.
 type DeviceStatus string
@@ -41,27 +45,78 @@ func ValidateMAC(mac string) error {
 	return nil
 }
 
-// OBDDevice represents a physical OBD2 telematics scanner dongle in a workshop branch.
-type OBDDevice struct {
-	ID         string       `json:"id"`
-	TenantID   string       `json:"tenantId,omitempty"`
-	BranchID   string       `json:"branchId"`
-	MACAddress string       `json:"macAddress"`
-	Status     DeviceStatus `json:"status"`
-	CreatedAt  time.Time    `json:"createdAt"`
-	UpdatedAt  time.Time    `json:"updatedAt"`
+// ValidateSerialNumber validates a manufacturer serial number (4-64 alphanumeric/._- chars).
+func ValidateSerialNumber(serial string) error {
+	trimmed := strings.TrimSpace(serial)
+	if trimmed == "" {
+		return fmt.Errorf("%w: serialNumber cannot be empty", domain.ErrInvalidDeviceIdentifier)
+	}
+	if !serialRegex.MatchString(trimmed) {
+		return fmt.Errorf("%w: '%s' is not a valid serialNumber format", domain.ErrInvalidDeviceIdentifier, serial)
+	}
+	return nil
 }
 
-// NewOBDDevice constructs and validates an OBDDevice instance.
+// ValidateIMEI validates a 15-digit cellular IMEI.
+func ValidateIMEI(imei string) error {
+	trimmed := strings.TrimSpace(imei)
+	if trimmed == "" {
+		return fmt.Errorf("%w: imei cannot be empty", domain.ErrInvalidDeviceIdentifier)
+	}
+	if !imeiRegex.MatchString(trimmed) {
+		return fmt.Errorf("%w: '%s' must be a 15-digit IMEI", domain.ErrInvalidDeviceIdentifier, imei)
+	}
+	return nil
+}
+
+// OBDDevice represents a physical OBD2 telematics scanner dongle in a workshop branch.
+type OBDDevice struct {
+	ID           string       `json:"id"`
+	TenantID     string       `json:"tenantId,omitempty"`
+	BranchID     string       `json:"branchId"`
+	SerialNumber string       `json:"serialNumber,omitempty"`
+	MACAddress   string       `json:"macAddress,omitempty"`
+	IMEI         string       `json:"imei,omitempty"`
+	Status       DeviceStatus `json:"status"`
+	CreatedAt    time.Time    `json:"createdAt"`
+	UpdatedAt    time.Time    `json:"updatedAt"`
+}
+
+// NewOBDDevice constructs and validates an OBDDevice instance with a MAC address.
 func NewOBDDevice(id, tenantID, branchID, macAddress string) (*OBDDevice, error) {
+	return NewOBDDeviceWithIdentifiers(id, tenantID, branchID, "", macAddress, "")
+}
+
+// NewOBDDeviceWithIdentifiers constructs an OBDDevice requiring at least one of serialNumber, macAddress, or imei.
+func NewOBDDeviceWithIdentifiers(id, tenantID, branchID, serialNumber, macAddress, imei string) (*OBDDevice, error) {
 	if strings.TrimSpace(tenantID) == "" {
 		return nil, fmt.Errorf("%w: tenantId is required", domain.ErrInvalidTelemetry)
 	}
 	if strings.TrimSpace(branchID) == "" {
 		return nil, fmt.Errorf("%w: branchId is required", domain.ErrInvalidTelemetry)
 	}
-	if err := ValidateMAC(macAddress); err != nil {
-		return nil, err
+
+	normSerial := strings.ToUpper(strings.TrimSpace(serialNumber))
+	normMAC := strings.ToUpper(strings.TrimSpace(macAddress))
+	normIMEI := strings.TrimSpace(imei)
+
+	if normSerial == "" && normMAC == "" && normIMEI == "" {
+		return nil, fmt.Errorf("%w: at least one of serialNumber, macAddress, or imei is required", domain.ErrInvalidDeviceIdentifier)
+	}
+	if normSerial != "" {
+		if err := ValidateSerialNumber(normSerial); err != nil {
+			return nil, err
+		}
+	}
+	if normMAC != "" {
+		if err := ValidateMAC(normMAC); err != nil {
+			return nil, err
+		}
+	}
+	if normIMEI != "" {
+		if err := ValidateIMEI(normIMEI); err != nil {
+			return nil, err
+		}
 	}
 
 	if id == "" {
@@ -70,13 +125,15 @@ func NewOBDDevice(id, tenantID, branchID, macAddress string) (*OBDDevice, error)
 
 	now := time.Now().UTC()
 	return &OBDDevice{
-		ID:         id,
-		TenantID:   tenantID,
-		BranchID:   branchID,
-		MACAddress: strings.ToUpper(strings.TrimSpace(macAddress)),
-		Status:     DeviceStatusAvailable,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		ID:           id,
+		TenantID:     tenantID,
+		BranchID:     branchID,
+		SerialNumber: normSerial,
+		MACAddress:   normMAC,
+		IMEI:         normIMEI,
+		Status:       DeviceStatusAvailable,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}, nil
 }
 
