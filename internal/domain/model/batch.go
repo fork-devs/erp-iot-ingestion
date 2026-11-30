@@ -17,13 +17,15 @@ type DTCCodeItem struct {
 
 // TelemetrySnapshot represents a single periodic reading captured by an OBD2 device.
 type TelemetrySnapshot struct {
-	RPM              int           `json:"rpm"`
-	Temperature      int           `json:"temperature"`
-	SpeedKmH         float64       `json:"speedKmh"`
-	OdometerKm       float64       `json:"odometerKm"`
-	FuelLevelPercent float64       `json:"fuelLevelPercent"`
-	CreatedAt        time.Time     `json:"createdAt"`
-	DTCCodes         []DTCCodeItem `json:"dtcCodes,omitempty"`
+	RPM               int           `json:"rpm"`
+	Temperature       int           `json:"temperature"`
+	SpeedKmH          float64       `json:"speedKmh"`
+	OdometerKm        float64       `json:"odometerKm"`
+	FuelLevelPercent  float64       `json:"fuelLevelPercent"`
+	BrakeWearPercent  *float64      `json:"brakeWearPercent,omitempty"`
+	TransmissionTempC *float64      `json:"transmissionTempC,omitempty"`
+	CreatedAt         time.Time     `json:"createdAt"`
+	DTCCodes          []DTCCodeItem `json:"dtcCodes,omitempty"`
 }
 
 // Validate ensures physical validity of sensor boundaries in a snapshot.
@@ -46,7 +48,7 @@ func (s TelemetrySnapshot) Validate() error {
 	if s.CreatedAt.IsZero() {
 		return fmt.Errorf("%w: createdAt timestamp is required", domain.ErrInvalidTelemetry)
 	}
-	return nil
+	return validatePreventiveSensors(s.BrakeWearPercent, s.TransmissionTempC)
 }
 
 // TelemetryBatch represents a payload containing a series of periodic readings from an OBD2 device.

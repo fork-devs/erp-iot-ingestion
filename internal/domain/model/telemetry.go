@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -36,6 +37,8 @@ type OBDData struct {
 	FuelLevelPercent  float64  `json:"fuel_level_percent,omitempty"`
 	ThrottlePosition  float64  `json:"throttle_position,omitempty"`
 	BatteryVoltage    float64  `json:"battery_voltage,omitempty"`
+	BrakeWearPercent  *float64 `json:"brake_wear_percent,omitempty"`
+	TransmissionTempC *float64 `json:"transmission_temp_c,omitempty"`
 	DTCs              []string `json:"dtcs,omitempty"` // Diagnostic Trouble Codes (e.g., P0300)
 }
 
@@ -56,6 +59,16 @@ func (o OBDData) Validate() error {
 		if o.ThrottlePosition != 0 {
 			return fmt.Errorf("%w: throttle position must be between 0 and 100, got %f", domain.ErrInvalidTelemetry, o.ThrottlePosition)
 		}
+	}
+	return validatePreventiveSensors(o.BrakeWearPercent, o.TransmissionTempC)
+}
+
+func validatePreventiveSensors(brakeWearPercent, transmissionTempC *float64) error {
+	if brakeWearPercent != nil && (math.IsNaN(*brakeWearPercent) || *brakeWearPercent < 0 || *brakeWearPercent > 100) {
+		return fmt.Errorf("%w: brake wear must be between 0 and 100 percent", domain.ErrInvalidTelemetry)
+	}
+	if transmissionTempC != nil && (math.IsNaN(*transmissionTempC) || math.IsInf(*transmissionTempC, 0)) {
+		return fmt.Errorf("%w: transmission temperature must be finite", domain.ErrInvalidTelemetry)
 	}
 	return nil
 }

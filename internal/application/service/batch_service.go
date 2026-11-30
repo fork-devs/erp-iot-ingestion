@@ -60,15 +60,17 @@ func (s *BatchApplicationService) IngestBatch(ctx context.Context, batch model.T
 		}
 
 		obd := model.OBDData{
-			EngineRPM:        snap.RPM,
-			CoolantTempC:     snap.Temperature,
-			SpeedKmH:         snap.SpeedKmH,
-			FuelLevelPercent: snap.FuelLevelPercent,
-			DTCs:             dtcStrings,
+			EngineRPM:         snap.RPM,
+			CoolantTempC:      snap.Temperature,
+			SpeedKmH:          snap.SpeedKmH,
+			FuelLevelPercent:  snap.FuelLevelPercent,
+			BrakeWearPercent:  snap.BrakeWearPercent,
+			TransmissionTempC: snap.TransmissionTempC,
+			DTCs:              dtcStrings,
 		}
 
 		metadata := map[string]string{
-			"odometer_km": strconv.FormatFloat(snap.OdometerKm, 'f', 2, 64),
+			"odometer_km":  strconv.FormatFloat(snap.OdometerKm, 'f', 2, 64),
 			"batch_source": "telemetry-batches",
 		}
 
