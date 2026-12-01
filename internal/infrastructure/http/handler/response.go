@@ -22,12 +22,13 @@ func WriteProblem(w http.ResponseWriter, status int, title, detail, instance str
 	if locale == "" {
 		locale = i18n.DefaultLocale
 	}
+	localizedTitle := i18n.TranslateTitle(title, locale)
 	localizedDetail := i18n.TranslateDetail(detail, locale)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(ProblemDetail{
 		Type:     "https://erp-automotive.pe/errors/" + title,
-		Title:    title,
+		Title:    localizedTitle,
 		Status:   status,
 		Detail:   localizedDetail,
 		Instance: instance,

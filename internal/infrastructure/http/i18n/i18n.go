@@ -43,6 +43,44 @@ var detailTranslationsES = map[string]string{
 	"Missing X-Device-Key or Bearer token header":                    "Falta el encabezado X-Device-Key o el token Bearer",
 }
 
+var titleTranslationsES = map[string]string{
+	"Unauthorized":    "No Autorizado",
+	"UNAUTHORIZED":    "No Autorizado",
+	"Forbidden":       "Acceso Denegado",
+	"ACCESS_DENIED":   "Acceso Denegado",
+	"VALIDATION_ERROR": "Error de Validacion",
+	"ValidationError": "Error de Validacion",
+	"InvalidPayload":  "Carga Invalida",
+	"MalformedPayload": "Carga Malformada",
+	"MalformedJSON":   "JSON Malformado",
+	"PayloadTooLarge": "Carga Demasiado Grande",
+	"NOT_FOUND":       "Recurso No Encontrado",
+	"CONFLICT":        "Conflicto",
+	"InternalError":   "Error Interno",
+}
+
+var prefixReplacementsES = []struct {
+	en string
+	es string
+}{
+	{"invalid telemetry data:", "datos de telemetria invalidos:"},
+	{"unauthorized device:", "dispositivo no autorizado:"},
+	{"device not registered:", "dispositivo no registrado:"},
+	{"device with MAC address already registered:", "dispositivo con direccion MAC ya registrado:"},
+	{"device is not available for linking:", "el dispositivo no esta disponible para vinculacion:"},
+	{"device already has an active registration:", "el dispositivo ya tiene un registro activo:"},
+	{"vehicle already has an active registration:", "el vehiculo ya tiene un registro activo:"},
+	{"device registration not found:", "registro de dispositivo no encontrado:"},
+	{"invalid MAC address format:", "formato de direccion MAC invalido:"},
+	{"invalid device identifier:", "identificador de dispositivo invalido:"},
+	{"odometer cannot decrease:", "el odometro no puede disminuir:"},
+	{"failed to publish telemetry event:", "error al publicar evento de telemetria:"},
+	{"failed to enqueue telemetry packet:", "error al encolar paquete de telemetria:"},
+	{"failed to enqueue telemetry batch:", "error al encolar lote de telemetria:"},
+	{"Invalid JSON syntax:", "Sintaxis JSON invalida:"},
+	{"reading at index ", "lectura en indice "},
+}
+
 // ResolveLocale parses Accept-Language and returns "en" or "es".
 func ResolveLocale(acceptLanguage string) string {
 	if strings.TrimSpace(acceptLanguage) == "" {
@@ -111,6 +149,17 @@ func LocaleFromContext(ctx context.Context) string {
 	return DefaultLocale
 }
 
+// TranslateTitle returns a localized ProblemDetail title while preserving the original slug for type URIs.
+func TranslateTitle(title, locale string) string {
+	if locale != "es" {
+		return title
+	}
+	if translated, ok := titleTranslationsES[title]; ok {
+		return translated
+	}
+	return title
+}
+
 // TranslateDetail returns the localized error detail for supported locales.
 func TranslateDetail(detail, locale string) string {
 	if locale != "es" {
@@ -118,6 +167,11 @@ func TranslateDetail(detail, locale string) string {
 	}
 	if translated, ok := detailTranslationsES[detail]; ok {
 		return translated
+	}
+	for _, p := range prefixReplacementsES {
+		if strings.Contains(detail, p.en) {
+			return strings.ReplaceAll(detail, p.en, p.es)
+		}
 	}
 	return detail
 }

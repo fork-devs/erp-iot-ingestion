@@ -19,6 +19,12 @@ func TestResolveLocaleAndTranslateDetail(t *testing.T) {
 	if got := TranslateDetail("Tenant context missing", "es"); got != "Contexto de taller ausente" {
 		t.Fatalf("unexpected translation: %s", got)
 	}
+	if got := TranslateTitle("VALIDATION_ERROR", "es"); got != "Error de Validacion" {
+		t.Fatalf("unexpected title translation: %s", got)
+	}
+	if got := TranslateDetail("device not registered: device dev-1", "es"); got != "dispositivo no registrado: device dev-1" {
+		t.Fatalf("unexpected prefix translation: %s", got)
+	}
 }
 
 func TestMiddlewareSetsContentLanguage(t *testing.T) {
