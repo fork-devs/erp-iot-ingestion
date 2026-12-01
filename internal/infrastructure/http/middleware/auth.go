@@ -329,23 +329,69 @@ func CorrelationFromContext(ctx context.Context) string {
 }
 
 func writeUnauthorized(w http.ResponseWriter, detail string) {
+	locale := w.Header().Get("Content-Language")
+	if locale == "" {
+		locale = "en"
+	}
+	if locale == "es" {
+		detail = translateAuthDetailES(detail)
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(http.StatusUnauthorized)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"type":   "https://erp-automotive.pe/errors/unauthorized",
-		"title":  "Unauthorized",
+		"title":  localizedAuthTitle(http.StatusUnauthorized, locale),
 		"status": http.StatusUnauthorized,
 		"detail": detail,
 	})
 }
 
 func writeForbidden(w http.ResponseWriter, detail string) {
+	locale := w.Header().Get("Content-Language")
+	if locale == "" {
+		locale = "en"
+	}
+	if locale == "es" {
+		detail = translateAuthDetailES(detail)
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(http.StatusForbidden)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"type":   "https://erp-automotive.pe/errors/forbidden",
-		"title":  "Forbidden",
+		"title":  localizedAuthTitle(http.StatusForbidden, locale),
 		"status": http.StatusForbidden,
 		"detail": detail,
 	})
+}
+
+func localizedAuthTitle(status int, locale string) string {
+	if locale == "es" {
+		if status == http.StatusUnauthorized {
+			return "No Autorizado"
+		}
+		return "Acceso Denegado"
+	}
+	if status == http.StatusUnauthorized {
+		return "Unauthorized"
+	}
+	return "Forbidden"
+}
+
+func translateAuthDetailES(detail string) string {
+	switch detail {
+	case "Invalid X-Device-Key":
+		return "X-Device-Key invalido"
+	case "Invalid tenant configuration for device key":
+		return "Configuracion de taller invalida para la clave del dispositivo"
+	case "Missing Bearer token value":
+		return "Falta el valor del token Bearer"
+	case "Invalid or expired Bearer token":
+		return "Token Bearer invalido o expirado"
+	case "X-Tenant-ID header does not match authenticated token tenant":
+		return "El encabezado X-Tenant-ID no coincide con el taller del token"
+	case "Missing X-Device-Key or Bearer token header":
+		return "Falta el encabezado X-Device-Key o el token Bearer"
+	default:
+		return detail
+	}
 }
