@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+
+	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/http/i18n"
 )
 
 // ProblemDetail represents an RFC 9457 error payload.
@@ -16,13 +18,18 @@ type ProblemDetail struct {
 
 // WriteProblem writes an RFC 9457 ProblemDetail JSON response.
 func WriteProblem(w http.ResponseWriter, status int, title, detail, instance string) {
+	locale := w.Header().Get("Content-Language")
+	if locale == "" {
+		locale = i18n.DefaultLocale
+	}
+	localizedDetail := i18n.TranslateDetail(detail, locale)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(ProblemDetail{
 		Type:     "https://erp-automotive.pe/errors/" + title,
 		Title:    title,
 		Status:   status,
-		Detail:   detail,
+		Detail:   localizedDetail,
 		Instance: instance,
 	})
 }
