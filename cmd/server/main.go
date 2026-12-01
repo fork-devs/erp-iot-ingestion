@@ -14,6 +14,7 @@ import (
 	"github.com/fork-devs/erp-iot-ingestion/internal/application/service"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/config"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/http/handler"
+	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/http/i18n"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/http/middleware"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/kafka"
 	"github.com/fork-devs/erp-iot-ingestion/internal/infrastructure/persistence/memory"
@@ -53,6 +54,7 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID)
 	r.Use(chimiddleware.RealIP)
+	r.Use(i18n.Middleware)
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.Timeout(30 * time.Second))
 
