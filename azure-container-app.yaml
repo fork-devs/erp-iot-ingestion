@@ -1,6 +1,4 @@
-# =============================================================================
-# MANIFIESTO AZURE CONTAINER APPS (ACA) — ERP IOT INGESTION
-# =============================================================================
+# Azure Container Apps manifest for erp-iot-ingestion
 
 apiVersion: 2024-03-01
 location: eastus2
