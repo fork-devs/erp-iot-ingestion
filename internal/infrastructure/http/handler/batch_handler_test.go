@@ -49,16 +49,16 @@ func TestBatchHandler_HandleIngestBatch(t *testing.T) {
 	batchSvc := service.NewBatchApplicationService(repo, pub)
 	h := handler.NewBatchHandler(batchSvc, pub, 1048576)
 
-	ctx := withTenant(context.Background(), "tenant-1")
+	ctx := withTenant(t, context.Background(), testTenantID)
 
 	// Register and link dev-1
 	dev, _ := deviceSvc.RegisterDevice(ctx, usecase.RegisterDeviceCommand{
-		TenantID:   "tenant-1",
+		TenantID:   testTenantID,
 		BranchID:   "branch-1",
 		MACAddress: "00:1B:44:11:3A:99",
 	})
 	_, _ = deviceSvc.LinkDevice(ctx, usecase.LinkDeviceCommand{
-		TenantID:     "tenant-1",
+		TenantID:     testTenantID,
 		BranchID:     "branch-1",
 		OBD2DeviceID: dev.ID,
 		VehicleID:    "veh-999",
@@ -130,7 +130,7 @@ func TestBatchHandler_HandleIngestBatch(t *testing.T) {
 
 	t.Run("unlinked device returns 403 Forbidden", func(t *testing.T) {
 		unlinkedDev, _ := deviceSvc.RegisterDevice(ctx, usecase.RegisterDeviceCommand{
-			TenantID:   "tenant-1",
+			TenantID:   testTenantID,
 			BranchID:   "branch-1",
 			MACAddress: "00:1B:44:11:3A:88",
 		})
